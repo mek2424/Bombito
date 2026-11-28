@@ -1728,6 +1728,12 @@ html.skin-trener .logo-wrap{display:none}
 html.skin-trener .stale-ic{color:var(--warn);font-size:11px}
 html.skin-trener .stale-ic.red,html.skin-trener .stale-note.red{color:var(--danger-ink)}
 html.skin-trener .stale-note{color:var(--warn);font-size:12.5px}
+/* Kolo 124: zápis zápasu asistentem */
+.lm-asist{margin-top:14px}
+.lm-asist .btn{width:100%;justify-content:center;gap:8px}
+.lm-asist .btn i,#liveContent .btn-a i{margin-right:6px}
+html.skin-trener .set-tab.active.closed{color:var(--on-court)}
+.zap-nacti{margin-bottom:12px}
 /* Kolo 106: rozehraný zápas */
 html.skin-trener #lmBar.on{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line);font-size:13px;color:var(--ink);flex-shrink:0;position:relative;z-index:139;min-width:0}
 html.skin-trener #lmBar.zap{background:color-mix(in srgb,var(--warn) 14%,var(--card));border-bottom-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
@@ -7256,7 +7262,7 @@ document.addEventListener('click',e=>{
 let LM = null; // active live match
 // LM = { id, date, opponent, note, mode, sets:[{num, actions:[{pid,type,value}], closed}], activeSet:0 }
 
-function lmKey(){ return 'bombito_livematch'; }
+function lmKey(){ return ASIST&&ASIST.id?'bombito_asist_'+ASIST.id:'bombito_livematch'; } // Kolo 124: asistent zvlášť
 function saveLM(){ if(LM) localStorage.setItem(lmKey(), JSON.stringify(LM)); }
 function loadLM(){ const r=localStorage.getItem(lmKey()); if(r){try{LM=JSON.parse(r);}catch(e){LM=null;}} }
 
@@ -7326,7 +7332,8 @@ function startNewMatch(src){
       </div>
     </div>
     <div class="fg"><label>Poznámka k zápasu (volitelně)</label><textarea id="lmNote" placeholder="Stav týmu, podmínky..."></textarea></div>
-    <div class="ma"><button class="btn btn-o" onclick="closeModal()">Zrušit</button><button class="btn btn-p" onclick="createMatch()">Zahájit zápas</button></div>`);
+    <div class="ma"><button class="btn btn-o" onclick="closeModal()">Zrušit</button><button class="btn btn-p" onclick="createMatch()">Zahájit zápas</button></div>
+    ${isTrener()?'<div class="lm-asist"><button class="btn btn-o" onclick="asistPoslat()"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i>Poslat asistentovi</button></div>':''}`);
   setTimeout(()=>document.getElementById('lmOpp')?.focus(),80);
 }
 
@@ -7365,16 +7372,16 @@ function openLiveScreen(){
   if(document.getElementById('liveOverlay'))return;
   // Warn before closing browser/tab during live match
   window._lmUnloadHandler=e=>{e.preventDefault();e.returnValue='Máš rozehraný zápas. Zavřít?';return e.returnValue;};
-  window.addEventListener('beforeunload',window._lmUnloadHandler);
+  if(!ASIST)window.addEventListener('beforeunload',window._lmUnloadHandler); // Kolo 124: asistentovi se zápis ukládá průběžně
   const overlay=document.createElement('div');
   overlay.id='liveOverlay';
   overlay.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:300;display:flex;flex-direction:column;overflow:hidden';
   overlay.innerHTML=`
     <div style="background:var(--green-dark,var(--x-live-hd));padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;border-bottom:2px solid var(--g)">
-      <button onclick="closeLiveScreen()" style="background:transparent;border:none;color:var(--w);font-size:1.1rem;cursor:pointer;padding:4px 8px">✕</button>
+      ${ASIST?'':'<button onclick="closeLiveScreen()" style="background:transparent;border:none;color:var(--w);font-size:1.1rem;cursor:pointer;padding:4px 8px">✕</button>'}
       <div style="flex:1;min-width:0">
         <div style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:2px">${LM.trenink?'Tréninková statistika':'🏆 vs '+LM.opponent}</div>
-        <div class="sk-11" style="font-size:0.62rem;color:var(--x-sub);letter-spacing:1px">${fmtDate(LM.date)} · ${{body:'⚡ Body',prijem:'📥 Příjem',oboji:'📊 Obojí'}[LM.mode]}</div>
+        <div class="sk-11" style="font-size:0.62rem;color:var(--x-sub);letter-spacing:1px">${ASIST&&ASIST.tym?lmEsc(ASIST.tym)+' · ':''}${fmtDate(LM.date)} · ${{body:'⚡ Body',prijem:'📥 Příjem',oboji:'📊 Obojí'}[LM.mode]}</div>
       </div>
       <span class="live-badge">LIVE</span>
       <button class="lm-zahodit" onclick="zahoditZapas()" aria-label="Zahodit zápas" title="Zahodit zápas"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
@@ -7388,6 +7395,7 @@ function openLiveScreen(){
 
 // Kolo 67: rozehraný zápas spuštěný omylem (nebo na zkoušku) jde zahodit, nic se z něj neuloží.
 function zahoditZapas(){
+  if(ASIST){asistZnovu();return;} // Kolo 124
   confirmAction(LM&&LM.trenink?'Zahodit trénink?':'Zahodit rozehraný zápas?',()=>{
     // Kolo 106: zahodit i průběžnou zálohu (každých 5 zápisů v S.matches), ať nestraší v Záznamech.
     const zid=LM&&LM.id;if(zid&&S.matches){const n=S.matches.length;S.matches=S.matches.filter(m=>!(m.id===zid&&m.finished===false));if(S.matches.length!==n)save();}
@@ -7508,9 +7516,10 @@ function renderLiveContent(){
     actDiv.innerHTML=`<button class="btn btn-p" style="flex:1" onclick="closeSet()">✔ Ukončit set</button>`;
   } else if(!LM.finished){
     actDiv.innerHTML=`<button class="btn btn-o" style="flex:1" onclick="addNewSet()">+ Další set</button>
-      <button class="btn btn-a" style="flex:1" onclick="finishMatch()">🏁 ${LM&&LM.trenink?'Ukončit trénink':'Ukončit zápas'}</button>`;
+      <button class="btn btn-a" style="flex:1" onclick="finishMatch()">${lmKonecTxt()}</button>`;
   } else {
-    actDiv.innerHTML=`<button class="btn btn-o" style="flex:1" onclick="closeLiveScreen()">✕ Zavřít</button>`;
+    actDiv.innerHTML=ASIST?`<button class="btn btn-a" style="flex:1" onclick="asistOdeslat()"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> ${LM.odeslano?'Odeslat znovu':'Odeslat zápas'}</button>`
+      :`<button class="btn btn-o" style="flex:1" onclick="closeLiveScreen()">✕ Zavřít</button>`;
   }
   content.appendChild(actDiv);
 
@@ -7593,7 +7602,7 @@ function addAction(pid, type, value){
 }
 
 function autoBackupMatch(){
-  if(!LM||LM.finished||LM.trenink)return; // Kolo 109: trénink se průběžně nezálohuje mezi zápasy
+  if(!LM||LM.finished||LM.trenink||ASIST)return; // Kolo 124: asistent do svých dat nic neukládá // Kolo 109: trénink se průběžně nezálohuje mezi zápasy
   const snapshot={...JSON.parse(JSON.stringify(LM)),_autosave:true};
   upsertMatch(snapshot);
   save();
@@ -7634,7 +7643,12 @@ function addNewSet(){
   renderLiveContent();
 }
 
+function lmKonecTxt(){return ASIST?'<i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Odeslat zápas':'🏁 '+(LM&&LM.trenink?'Ukončit trénink':'Ukončit zápas');} // Kolo 124
 function finishMatch(){
+  if(ASIST){ // Kolo 124: asistent zápis neukládá, pošle ho trenérovi
+    confirmAction('Ukončit a odeslat zápas?',()=>{LM.finished=true;saveLM();renderLiveContent();asistOdeslat();},{noteTrener:'Zápis se pak už nedá měnit.',btnCls:'btn-p',yesLabel:'Odeslat'});
+    return;
+  }
   confirmAction(LM&&LM.trenink?'Ukončit trénink?':'Ukončit zápas?',()=>{
     LM.finished=true;
     if(LM.trenink)trUloz(LM); // Kolo 109
@@ -7945,7 +7959,7 @@ function openAllMatchesLibrary(){
   // Kolo 106: ve vzhledu Trenéra nedohrané zálohy zápasu ne jako hotový zápas; rozehraný zápas jako karta LIVE nahoře.
   const matches=(S.matches||[]).filter(m=>!m._autosave&&!(isTrener()&&m.finished===false)).slice().reverse();
   const lmK=lmKartaHtml(true);
-  if(!matches.length&&!lmK){toast('Žádné záznamy zápasů','err');return;}
+  if(!matches.length&&!lmK&&!isTrener()){toast('Žádné záznamy zápasů','err');return;} // Kolo 124: ve vzhledu Trenéra i prázdné (Načíst zápas ze souboru)
   const cards=matches.map(m=>{
     const allActions=m.sets.flatMap(s=>s.actions);
     const players=[...getActiveP(),...S.players.filter(p=>p.archived)];
@@ -7972,7 +7986,8 @@ function openAllMatchesLibrary(){
   }).join('');
   openModal(`<h2>📚 Záznamy zápasů</h2>
     <p style="color:var(--gm);font-size:0.78rem;margin-bottom:12px">${matches.length} zápasů celkem${lmK?' + 1 rozehraný':''}</p>
-    <div style="max-height:65vh;overflow-y:auto">${lmK}${cards}</div>
+    ${isTrener()?'<div class="sk-rows zap-nacti"><label class="sk-row-btn"><i class="fa-solid fa-file-import" aria-hidden="true"></i>Načíst zápas ze souboru<i class="fa-solid fa-chevron-right chev" aria-hidden="true"></i><input type="file" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="asistNacti(event)"></label></div>':''}
+    <div style="max-height:65vh;overflow-y:auto">${lmK}${cards||(isTrener()?'<p class="no-data">Zatím žádné zápasy</p>':'')}</div>
     <div class="ma"><button class="btn btn-p" onclick="closeModal()">Zavřít</button></div>`);
 }
 
@@ -8008,9 +8023,16 @@ function openMatchLibrary(pid){
     <div class="ma"><button class="btn btn-p" onclick="closeModal()">Zavřít</button></div>`);
 }
 
-function openMatchStatsModal(title, sets, players, isSet, extraHtml, closeScreenOnClose, mode){
+// Kolo 124: záložky setů (Set 1, Set 2, Celkem) volaly neexistující switchStatsSet — teď okno překreslí
+// pro vybraný set. _statsArgs drží argumenty posledního okna; každé nové otevření začíná na Celkem.
+let _statsArgs=null;
+function switchStatsSet(i){if(!_statsArgs)return;_statsArgs.vyber=i;_statsArgs.prep=true;openMatchStatsModal(..._statsArgs.a);}
+function openMatchStatsModal(title, sets, players, isSet, extraHtml, closeScreenOnClose, mode, maHtml){
   mode=mode||LM?.mode||'oboji';
-  const allActions=sets.flatMap(s=>s.actions);
+  if(_statsArgs&&_statsArgs.prep)_statsArgs.prep=false;else _statsArgs={a:[title,sets,players,isSet,extraHtml,closeScreenOnClose,mode,maHtml],vyber:-1};
+  const vyber=isSet?-1:_statsArgs.vyber;
+  const allActions=(vyber>=0&&sets[vyber]?[sets[vyber]]:sets).flatMap(s=>s.actions);
+  if(vyber>=0)players=players.filter(p=>allActions.some(a=>a.pid===p.id));
   const showBody=mode!=='prijem';
   const showRecv=mode!=='body';
 
@@ -8029,13 +8051,13 @@ function openMatchStatsModal(title, sets, players, isSet, extraHtml, closeScreen
 
   // Set tabs for multi-set view
   const setTabsHtml=!isSet&&sets.length>1?
-    `<div class="set-tabs" style="margin-bottom:12px">${sets.map((s,i)=>`<div class="set-tab" onclick="switchStatsSet(${i})">${s.closed?'✓ ':''} Set ${s.num}</div>`).join('')}<div class="set-tab active" onclick="switchStatsSet(-1)">Celkem</div></div>`:
+    `<div class="set-tabs" style="margin-bottom:12px">${sets.map((s,i)=>`<div class="set-tab${i===vyber?' active':''}" onclick="switchStatsSet(${i})">${s.closed?'✓ ':''} Set ${s.num}</div>`).join('')}<div class="set-tab${vyber<0?' active':''}" onclick="switchStatsSet(-1)">Celkem</div></div>`:
     '';
 
   const closeBtn=closeScreenOnClose
     ?`<button class="btn btn-p" onclick="closeModal();closeLiveScreen()">Zavřít zápas</button>`
     :`<button class="btn btn-p" onclick="closeModal()">Zavřít</button>`;
-  const nextBtn=isSet?`<button class="btn btn-o" onclick="closeModal();addNewSet()">+ Další set</button><button class="btn btn-a" onclick="closeModal();finishMatch()">🏁 ${LM&&LM.trenink?'Ukončit trénink':'Ukončit zápas'}</button>`:'';
+  const nextBtn=isSet?`<button class="btn btn-o" onclick="closeModal();addNewSet()">+ Další set</button><button class="btn btn-a" onclick="closeModal();finishMatch()">${lmKonecTxt()}</button>`:'';
 
   openModal(`<h2>${title}</h2>
     ${extraHtml||''}
@@ -8043,7 +8065,7 @@ function openMatchStatsModal(title, sets, players, isSet, extraHtml, closeScreen
     <div class="card" style="margin-bottom:10px"><h3>Hráčky</h3>${playerRows||'<div class="no-data">Žádná data</div>'}</div>
     ${showBody?`<div class="card" style="margin-bottom:10px"><h3>📈 +/− v čase</h3><div class="cw"><canvas id="statsLineC"></canvas></div></div>`:''}
     ${showRecv&&players.some(p=>allActions.some(a=>a.pid===p.id&&a.type==='prijem'))?`<div class="card" style="margin-bottom:10px"><h3>📥 Příjem</h3><div class="cw"><canvas id="statsRecvC"></canvas></div></div>`:''}
-    <div class="ma">${nextBtn}${closeBtn}</div>`);
+    <div class="ma">${maHtml||nextBtn+closeBtn}</div>`);
 
   setTimeout(()=>{
     // Line chart +/- cumulative
@@ -9675,6 +9697,9 @@ const HELP_DATA=[
 {q:`Jde zápas smazat nebo upravit i zpětně?`,
  a:`Smazat jde — u zápasu v historii aplikace nabízí smazání s potvrzením, zápas i s daty aplikace pak trvale odstraní (a pokud tím turnaj zůstane úplně prázdný, aplikace ho tiše zruší i sám). Upravit už zapsaná čísla v HOTOVÉM zápase aplikace ale neumí — jakmile zápas jednou dokončíš, aplikace další úpravy jeho zápisů nenabízí. Drobnou chybu proto oprav ještě PŘED dokončením přes „📋 Zápisy" (viz výš); pokud si chybu všimneš až pozdě, jediná cesta je zápas smazat a zapsat znovu.`,
  kw:"editace úprava zápasu po dohrání"},
+{q:`Jak nechám zápas zapsat asistenta?`,
+ a:`1. Oranžové + → „Spustit zápas“, vyplň soupeře a co se má sledovat (Body, Příjem, Obojí). Když je zapnutý turnaj, nech zaškrtnuté „Zařadit do turnaje“, nebo ho odškrtni.<br>2. Místo „Zahájit zápas“ klepni na <b>Poslat asistentovi</b> a pošli odkaz třeba přes WhatsApp. Odkaz nese soupisku (jména, přezdívky, čísla dresů), soupeře a režim. Datum zápasu je den, kdy asistent začne zapisovat.<br>3. Asistent odkaz otevře (Android i iPhone, Bombito mít nemusí) a zapisuje stejně jako ty. Zápis se mu průběžně ukládá, takže když odkaz zavře a znovu otevře, pokračuje. Jeho vlastní data v Bombitu (jestli ho používá) zůstanou beze změny. Koš v hlavičce u něj zápis vymaže a začne znovu.<br>4. Na konci asistent klepne na <b>Odeslat zápas</b> a pošle ti soubor. Na Androidu může mít příponu .txt, to nevadí.<br>5. Soubor si ulož a v menu ⋮ → Záznamy zápasů klepni na <b>Načíst zápas ze souboru</b>. Uvidíš statistiky zápasu a klepnutím na „Uložit“ ho přidáš (do turnaje se zařadí stejně jako tvoje zápasy). Když už stejný zápas máš (asistent ho poslal dvakrát), aplikace se zeptá, jestli ho nahradit, nebo nechat původní.<br>Odkaz platí jen pro aktuální soupisku: hráčky, které přidáš až potom, asistent neuvidí. Soubor jde načíst jen do týmu, ze kterého byl odkaz poslaný.`,
+ kw:"asistent pomocník zapisovatel odkaz poslat sdílet whatsapp soubor json načíst zápas ze souboru import druhý telefon"},
 {q:`Spustil jsem zápas omylem (nebo jen zkouším). Jak ho smažu?`,
  a:`• <b>Rozehraný zápas</b>: v hlavičce živého zápasu klepni na koš (vpravo vedle LIVE) a potvrď „Zahodit“. Nic z něj se neuloží.<br>• <b>Dohraný zápas</b>: na záložce Zápasy klepni na koš u zápasu v Posledních zápasech, nebo v Záznamech zápasů na „Smazat“. Po smazání můžeš krátce klepnout na „Vrátit“. Když tím turnaji zbyde jen jeden zápas, turnaj se zruší.`,
  kw:"smazat zápas omylem překliknutí zkouška test zahodit koš"},
@@ -9818,7 +9843,7 @@ const HELP_DATA=[
  a:`Klepni nahoře vedle nápisu Bombito na název týmu (nebo menu ⋮ → „Týmy“). Uvidíš seznam týmů — klepnutím na tým se na něj přepneš, tlačítkem „Nový tým“ založíš další (můžeš převzít nastavení metrik, milníků a odznaků z aktuálního týmu). Každý tým má svoje hráčky, testy, zápasy, turnaje, normu i zálohu, týmy se navzájem neovlivňují. Vybraný tým má v seznamu zatržítko. Vzhled aplikace (barvy, tmavý režim, Deníček) je společný. Během rozehraného zápasu přepnout nejde — nejdřív ho dokonči nebo zruš.`,
  kw:"tým týmy přepnout přepínání nový tým více týmů družstvo kategorie"},
 {tr:1,q:`Jak exportuju a sdílím jeden tým? Jde to uložit na Google Disk?`,
- a:`Export ukládá vždy jen JEDEN tým do vlastního souboru (např. bombito_SK-Meteor-U16_2026-11-05.json) — v přehledu Týmy má každý tým svoje tlačítko ⬇, takže jde exportovat i tým, který zrovna nemáš vybraný. Aplikace se při exportu zeptá, jestli zálohu chceš i na Google Disk: na telefonu otevře sdílení, kde vybereš „Disk“ (nebo e-mail, soubory…), na počítači soubor stáhne a otevře Google Disk, kam ho jen přetáhneš (třeba do složky „Bombito“). Telefony s Androidem soubor .json sdílet neumí, proto se tam záloha sdílí jako bombito_….json.txt (stejně tak na zařízení, které .json jednou odmítlo) — obsah je stejný a „Načíst tým ze souboru“ ho přijme. Když sdílení selže, aplikace ukáže chybu a nic sama nestahuje; pak použij „Jen stáhnout do zařízení“. Protože soubor obsahuje jen jeden tým, můžeš ho poslat i kolegovi, aniž by viděl ostatní týmy.`,
+ a:`Export ukládá vždy jen JEDEN tým do vlastního souboru (např. bombito_SK-Meteor-U16_2026-11-05.json) — v přehledu Týmy má každý tým svoje tlačítko ⬇, takže jde exportovat i tým, který zrovna nemáš vybraný. Aplikace se při exportu zeptá, jestli zálohu chceš i na Google Disk: na telefonu otevře sdílení, kde vybereš „Disk“ (nebo e-mail, soubory…), na počítači soubor stáhne a otevře Google Disk, kam ho jen přetáhneš (třeba do složky „Bombito“). Telefony s Androidem soubor .json sdílet neumí, proto se tam záloha sdílí jako bombito_….txt se stejným názvem včetně data (stejně tak na zařízení, které .json jednou odmítlo) — obsah je stejný a „Načíst tým ze souboru“ ho přijme. Když sdílení selže, aplikace ukáže chybu a nic sama nestahuje; pak použij „Jen stáhnout do zařízení“. Protože soubor obsahuje jen jeden tým, můžeš ho poslat i kolegovi, aniž by viděl ostatní týmy.`,
  kw:"google disk drive sdílení sdílet export jednoho týmu kolega"},
 {tr:1,q:`Jak přesunu nebo zkopíruju hráčku do jiného týmu?`,
  a:`Klepni nahoře na název týmu a vyber <b>Hráčky do jiného týmu</b> (jen když máš aspoň dva týmy). Nahoře zvol cílový tým, zatrhni hráčky a dej:<br>• <b>Přesunout</b>: hráčka přejde do cílového týmu a tady se archivuje. Její zápasy a data tu zůstanou, statistiky týmu se nerozbijí.<br>• <b>Zkopírovat</b>: hráčka bude v obou týmech, třeba když hraje ve dvou kategoriích.<br>Přenesou se testy, milníky (i osobní), odznaky, poznámky, pozice, dres a přezdívka. Zápasy a tréninky patří týmu, ty zůstávají. Do nastavení cílového týmu se přidají jen metriky, milníky a odznaky, které hráčka opravdu má. Její testy se v cílovém týmu počítají do norem.<br>Hráčka si drží stejné ID, takže když už v cílovém týmu je (ikona <i class="fa-solid fa-user-check"></i> u jména, štítek „doplní se“), jen se doplní, co tam chybí, a z archivu se vrátí mezi aktivní. Hláška má <b>Vrátit</b>, které vrátí oba týmy.`,
@@ -11197,15 +11222,15 @@ function tymZaznamExport(id){
   else{const t=r.seznam.find(x=>x.id===id);if(t){t.posledniExport=Date.now();tymyPis(r);}}
 }
 // Kolo 114: Chrome na Androidu soubor .json sdílet neumí (jen povolené typy jako .txt), proto se dřív
-// místo sdílení na Disk jen stahovalo. Když .json nejde, sdílí se stejný obsah jako .json.txt (text/plain);
+// místo sdílení na Disk jen stahovalo. Když .json nejde, sdílí se stejný obsah jako .txt (text/plain, kolo 124: stejný název jen s příponou .txt);
 // import ho přijme. Sdílení jen na dotykových zařízeních — na počítači sdílecí nabídka Disk nenabízí.
 // Kolo 115: na Androidu canShare .json schválí, ale share ho pak zamítne (NotAllowedError). Proto Android
-// sdílí rovnou .json.txt; jinde se po zamítnutí .json zapamatuje (bombito_sdil_txt) a příště jde .txt.
+// sdílí rovnou .txt; jinde se po zamítnutí .json zapamatuje (bombito_sdil_txt) a příště jde .txt.
 function tymSdilTxt(){try{return/Android/i.test(navigator.userAgent)||localStorage.getItem('bombito_sdil_txt')==='1';}catch(e){return false;}}
 function tymSdilSoubor(json,filename){
   try{
     if(!navigator.canShare||!matchMedia('(pointer:coarse)').matches)return null;
-    const ft=new File([json],filename+'.txt',{type:'text/plain'});
+    const ft=new File([json],filename.replace(/\.json$/,'')+'.txt',{type:'text/plain'}); // Kolo 124: bombito_tym_datum.txt
     const fj=new File([json],filename,{type:'application/json'});
     for(const f of tymSdilTxt()?[ft,fj]:[fj,ft])if(navigator.canShare({files:[f]}))return f;
   }catch(e){}
@@ -11229,7 +11254,7 @@ function tymExportSdilej(){
   const b=tymExportBalik(_tymExportId);if(!b)return;
   const file=tymSdilSoubor(b.json,b.filename);
   if(!file){toast('Sdílení tu nejde — použij Jen stáhnout','err');return;} // Kolo 114
-  navigator.share({files:[file],title:'Bombito — '+b.nazev})
+  navigator.share({files:[file],title:file.name}) // Kolo 124: Disk bere nadpis jako název souboru
     .then(()=>{tymZaznamExport(b.id);closeModal();toast('Záloha týmu sdílena ✓');})
     .catch(err=>{
       if(err&&err.name==='AbortError')return;
@@ -11925,7 +11950,166 @@ function diskStart(){
   if(i&&navigator.onLine){diskPriprav();if(diskPrihlasen()){diskZkontroluj().then(()=>{const j=diskInfo();if(j&&j.zmena&&j.auto&&!j.konflikt)diskAutoUloz();});}}
 }
 
-tymyInit();load();tymySyncPoLoad();diskStart();tymHlaskaPoStartu();S.activeId=null;S.cmpMode=false;loadLM();applyChartSkin();BACKNAV.init();render();lmPripomenPoStartu();setTimeout(checkBackupReminder,2000);window.bombitoInstalaceUpdate();
+// ══════════════════════════════════════════════════════════
+// ZÁPIS ZÁPASU ASISTENTEM (Kolo 124, Mek 28. 11.)
+// ══════════════════════════════════════════════════════════
+// Trenér v okně Nový zápas pošle odkaz …/Bombito/#asistent=<data>. Data (soupiska, soupeř, režim,
+// turnaj) jsou v části za # (nejdou na server) jako base64url z JSON. Asistent v odkazu dostane jen
+// obrazovku zápisu: S je dočasné (save() vypnutý přes _tymStop), rozehraný zápis má vlastní klíč
+// bombito_asist_<id zápasu>, takže jeho vlastní Bombito zůstane netknuté. Na konci pošle soubor
+// {typ:'bombito-zapas',v:1,tym,zapas}; trenér ho načte v Záznamech zápasů (asistNacti).
+function asistKoduj(o){const b=new TextEncoder().encode(JSON.stringify(o));let t='';b.forEach(x=>t+=String.fromCharCode(x));return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function asistDekoduj(k){let t=k.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t),c=>c.charCodeAt(0))));}
+function asistText(x,max){return String(x==null?'':x).replace(/[<>&"'`]/g,'').trim().slice(0,max);}
+function asistZOdkazu(){
+  const m=/^#asistent=([A-Za-z0-9_-]+)$/.exec(location.hash||'');if(!m)return null;
+  try{
+    const d=asistDekoduj(m[1]);
+    if(!d||d.typ!=='bombito-asistent'||!/^m_\d+$/.test(d.id)||!Array.isArray(d.h))return{chyba:true};
+    const hracky=d.h.filter(x=>Array.isArray(x)&&x[0]!=null&&x[1]).map(x=>{
+      const p={id:String(x[0]),name:asistText(x[1],80)||'?'};
+      if(x[2])p.nickname=asistText(x[2],40);
+      if(Number.isInteger(x[3])&&x[3]>=1&&x[3]<=99)p.dres=x[3];
+      return p;
+    });
+    if(!hracky.length)return{chyba:true};
+    return{id:d.id,opp:asistText(d.o,60)||'Neznámý soupeř',mode:['body','prijem','oboji'].includes(d.r)?d.r:'oboji',tym:asistText(d.t,60),
+      tid:typeof d.tid==='string'?d.tid:null,sam:!!d.sam,hracky};
+  }catch(e){return{chyba:true};}
+}
+const ASIST=asistZOdkazu();
+// Trenér: odkaz pro asistenta z vyplněného okna Nový zápas.
+function asistPoslat(){
+  const hracky=getActiveP();
+  if(!hracky.length){toast('V týmu zatím nejsou žádné hráčky','err');return;}
+  const opp=asistText(document.getElementById('lmOpp')?.value,60)||'Neznámý soupeř';
+  const tc=document.getElementById('lmTour');
+  const d={typ:'bombito-asistent',v:1,id:'m_'+Date.now(),o:opp,r:document.querySelector('input[name="lmMode"]:checked')?.value||'oboji',
+    t:asistText(tymAktivni()?.nazev||'',60),h:hracky.map(p=>[String(p.id),p.name,p.nickname||0,p.dres??0])};
+  if(tc&&tc.checked)d.tid=tc.value;else if(tc||document.getElementById('lmSamostatny'))d.sam=1;
+  const url=location.origin+location.pathname+'#asistent='+asistKoduj(d);
+  const text='Zápis zápasu vs '+opp+(d.t?' ('+d.t+')':'');
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){
+    navigator.share({title:'Bombito — zápis zápasu',text,url})
+      .then(()=>{closeModal();toast('Odkaz pro asistenta odeslaný ✓');})
+      .catch(err=>{if(err&&err.name==='AbortError')return;asistKopiruj(url);});
+    return;
+  }
+  asistKopiruj(url);
+}
+function asistKopiruj(url){
+  const ukaz=()=>openModal(`${skHubHead('Odkaz pro asistenta')}<textarea class="asist-url" readonly style="width:100%;height:110px;font-size:0.7rem" onclick="this.select()">${url}</textarea><div class="ma"><button class="btn btn-p" onclick="closeModal()">Hotovo</button></div>`);
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>{closeModal();toast('Odkaz zkopírovaný, vlož ho asistentovi do zprávy');}).catch(ukaz);
+  else ukaz();
+}
+// Asistent: start z odkazu.
+function asistStart(){
+  window._tymStop=true; // nic z odkazu se nesmí zapsat do asistentových vlastních dat (bombito_v4)
+  applyChartSkin();
+  if(ASIST.chyba){
+    openModal(`${skHubHead('Odkaz nejde otevřít')}<p style="margin:10px 0 4px">Odkaz je neúplný nebo poškozený. Požádej trenéra o nový.</p><div class="ma"><button class="btn btn-p" onclick="asistOdejit()">Otevřít Bombito</button></div>`);
+    return;
+  }
+  S.players=ASIST.hracky;
+  asistUklid();
+  loadLM();
+  if(!LM||LM.id!==ASIST.id)asistNovyLM();
+  openLiveScreen();
+}
+function asistNovyLM(){
+  LM={id:ASIST.id,date:today(),opponent:ASIST.opp,mode:ASIST.mode,sets:[newSet(1)],activeSet:0,finished:false};
+  if(ASIST.tid)LM.tournamentId=ASIST.tid;else if(ASIST.sam)LM.samostatny=true;
+  saveLM();
+}
+function asistOdejit(){location.replace(location.pathname+location.search);}
+function asistZnovu(){
+  confirmAction('Začít zápis znovu?',()=>{asistNovyLM();renderLiveContent();toast('Zápis začíná znovu');},{noteTrener:'Všechno zapsané se smaže.',yesLabel:'Začít znovu'});
+}
+// Staré zápisy asistenta (z dřívějších odkazů) se po 14 dnech smažou.
+function asistUklid(){
+  try{
+    const hranice=Date.now()-14*86400000;
+    Object.keys(localStorage).forEach(k=>{const m=/^bombito_asist_m_(\d+)$/.exec(k);if(m&&k!==lmKey()&&+m[1]<hranice)localStorage.removeItem(k);});
+  }catch(e){}
+}
+function asistSoubor(){
+  const p=String(LM.date||'').split('-'),den=p.length===3?(+p[2])+'. '+(+p[1])+'. '+p[0]:'';
+  return('Bombito zápas vs '+String(LM.opponent).replace(/[\\/:*?"<>|]/g,'')+(den?' '+den:'')).trim()+'.json';
+}
+function asistOdeslat(){
+  if(!LM)return;
+  const json=JSON.stringify({typ:'bombito-zapas',v:1,tym:ASIST.tym||'',zapas:LM}),fn=asistSoubor();
+  const hotovo=msg=>{LM.odeslano=true;saveLM();renderLiveContent();toast(msg);};
+  const file=tymSdilSoubor(json,fn);
+  if(file){
+    navigator.share({files:[file],title:file.name})
+      .then(()=>hotovo('Zápas odeslaný ✓'))
+      .catch(err=>{
+        if(err&&err.name==='AbortError')return;
+        if(err&&err.name==='NotAllowedError'&&!/\.txt$/.test(file.name)){try{localStorage.setItem('bombito_sdil_txt','1');}catch(e){}toast('Soubor .json nešel poslat, zkus to znovu','err',{text:'Znovu',fn:asistOdeslat});return;}
+        asistStahni(json,fn,hotovo);
+      });
+    return;
+  }
+  asistStahni(json,fn,hotovo);
+}
+function asistStahni(json,fn,hotovo){
+  try{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download=fn;
+    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},200);
+    hotovo('Zápas stažený, pošli soubor trenérovi');
+  }catch(e){toast('Soubor nejde uložit','err');}
+}
+// Trenér: načtení souboru od asistenta (⋮ → Záznamy zápasů → Načíst zápas ze souboru).
+let _asistImport=null;
+function asistNacti(e){
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    let d=null;try{d=JSON.parse(ev.target.result);}catch(x){}
+    if(d&&d.players){toast('Tohle je záloha týmu, načti ji v ⋮ → Sezóna a data','err');return;}
+    const m=asistZapasZeSouboru(d);
+    if(!m){toast('Soubor nevypadá jako zápas z Bombita','err');return;}
+    const znam=new Set(S.players.map(p=>String(p.id)));
+    const vse=m.sets.reduce((n,st)=>n+st.actions.length,0);
+    if(!vse){toast('V zápase není nic zapsané','err');return;}
+    m.sets.forEach(st=>{st.actions=st.actions.filter(a=>znam.has(a.pid));});
+    const zbylo=m.sets.reduce((n,st)=>n+st.actions.length,0);
+    if(!zbylo){toast('Zápas patří jinému týmu, přepni tým a načti ho znovu','err');return;}
+    _asistImport=m;
+    const hracky=S.players.filter(p=>m.sets.some(st=>st.actions.some(a=>a.pid===String(p.id))));
+    const info=`<div class="tym-exp-info"><b>vs ${m.opponent}</b> · ${fmtDate(m.date)} · ${{body:'Body',prijem:'Příjem',oboji:'Body a příjem'}[m.mode]} · ${setyTxt(m.sets.length,'setů')}${zbylo<vse?`<br><span>${vse-zbylo} zápisů patří hráčkám, které v týmu nejsou, ty se neuloží.</span>`:''}</div>`;
+    openMatchStatsModal('Zápas od asistenta',m.sets,hracky,false,info,false,m.mode,
+      '<button class="btn btn-o" onclick="_asistImport=null;closeModal()">Zahodit</button><button class="btn btn-p" onclick="asistUloz()">Uložit</button>');
+  };
+  r.readAsText(f);
+}
+// Ze souboru se bere jen to, co zápas potřebuje; texty bez znaků HTML, akce jen platné hodnoty.
+function asistZapasZeSouboru(d){
+  const z=d&&d.typ==='bombito-zapas'&&d.zapas;
+  if(!z||!/^m_\d+$/.test(z.id)||!/^\d{4}-\d{2}-\d{2}$/.test(z.date)||!Array.isArray(z.sets)||!z.sets.length)return null;
+  const sets=z.sets.map((st,i)=>({num:i+1,closed:true,actions:(Array.isArray(st&&st.actions)?st.actions:[]).filter(a=>a&&
+    ((a.type==='body'&&(a.value===1||a.value===-1))||(a.type==='prijem'&&[1,3,5].includes(a.value)))).map(a=>({pid:String(a.pid),type:a.type,value:a.value,ts:Number(a.ts)||0}))}));
+  const m={id:z.id,date:z.date,opponent:asistText(z.opponent,60)||'Neznámý soupeř',mode:['body','prijem','oboji'].includes(z.mode)?z.mode:'oboji',sets,activeSet:0,finished:true,asistent:true};
+  if(typeof z.tournamentId==='string'&&(S.tournaments||[]).some(t=>t.id===z.tournamentId&&!t.closed))m.tournamentId=z.tournamentId;
+  else if(z.samostatny)m.samostatny=true;
+  return m;
+}
+function asistUloz(nahradit){
+  const m=_asistImport;if(!m)return;
+  const puv=(S.matches||[]).find(x=>x.id===m.id);
+  if(puv&&!nahradit){
+    openModal(`<div class="sk-confirm"><h2>Tenhle zápas už máš uložený</h2><p>vs ${m.opponent} · ${fmtDate(puv.date)}</p><div class="sk-row"><button class="btn btn-o" onclick="_asistImport=null;closeModal();toast('Nechán původní zápas')">Nechat původní</button><button class="btn btn-p" onclick="asistUloz(true)">Nahradit</button></div></div>`);
+    return;
+  }
+  if(puv&&puv.tournamentId&&!m.tournamentId&&!m.samostatny)m.tournamentId=puv.tournamentId;
+  autoAssignTournament(m);upsertMatch(m);mhAdd('zapas',m.id,m.date);updateMhDot();save();
+  _asistImport=null;closeModal();rerenderCurrent();
+  toast(puv?'Zápas vs '+m.opponent+' nahrazený ✓':'Zápas vs '+m.opponent+' uložený ✓');
+}
+
+if(ASIST)asistStart();
+else{tymyInit();load();tymySyncPoLoad();diskStart();tymHlaskaPoStartu();S.activeId=null;S.cmpMode=false;loadLM();applyChartSkin();BACKNAV.init();render();lmPripomenPoStartu();setTimeout(checkBackupReminder,2000);window.bombitoInstalaceUpdate();}
 /* Kolo 123 (Mek 7. 11., původně rozpracované kolo 117): odkaz rovnou do Nápovědy. …/Bombito/?napoveda=T-skóre
    otevře Nápovědu s tímhle hledáním (odkazy z PDF návodu pro trenéry). Parametr se z adresy hned smaže, ať se
    Nápověda neotvírá znovu po každém obnovení stránky; historie (BACKNAV) zůstává beze změny. */
