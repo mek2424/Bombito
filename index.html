@@ -7522,6 +7522,7 @@ function renderLiveContent(){
       :`<button class="btn btn-o" style="flex:1" onclick="closeLiveScreen()">✕ Zavřít</button>`;
   }
   content.appendChild(actDiv);
+  liveJmVejit(content); // Kolo 125
 
   // FLIP: animate rows from old to new positions
   if(Object.keys(prevPositions).length){
@@ -7718,6 +7719,16 @@ function showMatchSummaryById(mid){
 // ══════════════════════════════════════════════════════════
 const LCH={};
 
+// Kolo 125: dlouhé jméno (nebo úzký displej, větší písmo v prohlížeči) se zmenší, ať je celé; pod 10 px
+// už ne, pak ho zkrátí „…“ jako dřív. Přepočítá se i po otočení nebo změně šířky.
+function liveJmVejit(root){
+  (root||document).querySelectorAll('.live-jm').forEach(el=>{
+    el.style.fontSize='';
+    let f=parseFloat(getComputedStyle(el).fontSize)||13;
+    while(el.scrollWidth>el.clientWidth+1&&f>10){f=Math.max(10,f-0.5);el.style.fontSize=f+'px';}
+  });
+}
+window.addEventListener('resize',()=>{const c=document.getElementById('liveContent');if(c)liveJmVejit(c);});
 function drawLiveCharts(set){
   if(!LM)return; // Kolo 109: zápis mezitím ukončený, není co kreslit
   const wrap=document.getElementById('liveCharts');
