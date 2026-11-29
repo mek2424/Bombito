@@ -1728,6 +1728,24 @@ html.skin-trener .logo-wrap{display:none}
 html.skin-trener .stale-ic{color:var(--warn);font-size:11px}
 html.skin-trener .stale-ic.red,html.skin-trener .stale-note.red{color:var(--danger-ink)}
 html.skin-trener .stale-note{color:var(--warn);font-size:12.5px}
+/* Kolo 126: index Hráčky zápasu */
+html.skin-trener .md-c.md-ix{width:58px}
+html.skin-trener .md-hl .md-ix{display:flex;align-items:center;justify-content:flex-end;gap:2px}
+html.skin-trener .md-hl .md-ix .info-i{font-size:12px;padding:0 0 0 2px}
+html.skin-trener .md-r.mvp .ml{font-weight:700}
+html.skin-trener .md-r .mvp-i{color:var(--fav-gold);margin-right:5px;font-size:.85em}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* Kolo 126: vzorec v Nápovědě – rozbalovací knoflík „Vzorec“ ve strojovém písmu, obsah ve stejném stylu */
+.help-qa details.vzorec{margin:8px 0 10px;font-family:ui-monospace,'SFMono-Regular','Roboto Mono','Cascadia Mono',Menlo,Consolas,monospace}
+.help-qa details.vzorec>summary{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line,#2a3a2a);border-radius:6px;background:color-mix(in srgb,var(--ink,#fff) 4%,var(--card,#111));font:700 12px/1.3 ui-monospace,'SFMono-Regular','Roboto Mono','Cascadia Mono',Menlo,Consolas,monospace;color:var(--ink,#fff);letter-spacing:.5px}
+.help-qa details.vzorec>summary::before{content:"f(x)";font-weight:400;font-style:italic;color:var(--ink-soft,#aaa)}
+.help-qa details.vzorec>summary::after{content:"▾";font-weight:400;color:var(--ink-soft,#aaa)}
+.help-qa details.vzorec[open]>summary::after{content:"▴"}
+.help-qa details.vzorec[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-style:dashed}
+.vzorec .vz-telo{padding:9px 11px;border:1px solid var(--line,#2a3a2a);border-top:0;border-radius:0 8px 8px 8px;background:color-mix(in srgb,var(--ink,#fff) 4%,var(--card,#111));font-size:12px;line-height:1.5;color:var(--ink-soft,#aaa)}
+.vzorec .vz-f{font-weight:700;font-size:13px;color:var(--ink,#fff)}
+.vzorec .vz-k{margin-top:4px}
+.vzorec .vz-p{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,#2a3a2a)}
 /* Kolo 124: zápis zápasu asistentem */
 .lm-asist{margin-top:14px}
 .lm-asist .btn{width:100%;justify-content:center;gap:8px}
@@ -6187,6 +6205,7 @@ function computeSeasonWrappedJadro(si){
     team:{startScore:teamStart,endScore:teamEnd,delta:(teamStart!=null&&teamEnd!=null)?(teamEnd-teamStart):null,timeline:teamTimeline},
     mostImproved:growth.length?growth[0]:null,
     matches:{count:matchInfo.matchCount,sets:matchInfo.setCount},
+    mvp:wrMvp(roster,realMs), // Kolo 126
     records:{physical:seasonPhysicalRecords(roster,start,end),game:seasonGameRecords(roster,start,end),matches:matchInfo.records},
     playerGrowth:growth,
     badges,
@@ -6303,6 +6322,24 @@ function wcMostImproved(w){
     <div class="wr-h1" style="font-size:1.6rem;letter-spacing:1px">${m.fullName}</div>
     <div class="wr-h1" style="font-size:4rem;color:var(--acc);margin-top:6px">${m.delta>=0?'+':''}${m.delta}</div>
     <div style="font-size:0.78rem;color:var(--wr-mute2)">bodů Overallu za sezónu</div>
+  </div>`;
+}
+// Kolo 126: hráčka (při shodě hráčky), která byla v sezóně nejčastěji hráčkou zápasu.
+function wrMvp(roster,ms){
+  const znam=new Set(roster.map(p=>p.id)),n={};
+  ms.forEach(m=>mvpZapasu(m,znam).forEach(id=>{n[id]=(n[id]||0)+1;}));
+  const max=Math.max(0,...Object.values(n));if(!max)return[];
+  return roster.filter(p=>n[p.id]===max).map(p=>({pid:p.id,fullName:p.name,initials:wrInitials(p.name),pocet:max}));
+}
+function wcMvp(w){
+  const m=w.mvp||[];if(!m.length)return'';
+  const kr=m[0].pocet,krTxt=kr===1?'zápas':kr<5?'zápasy':'zápasů';
+  return `<div class="wr-center wr-spot" style="gap:12px">
+    <div class="wr-eyebrow" style="color:var(--acc)">${wrIco('⭐','star')} Nejčastěji hráčka zápasu</div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${m.map(x=>`<div style="width:72px;height:72px;border-radius:50%;background:var(--wr-gold-bg);border:3px solid var(--acc);display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:1.6rem">${x.initials}</div>`).join('')}</div>
+    <div class="wr-h1" style="font-size:1.5rem;letter-spacing:1px">${m.map(x=>x.fullName).join('<br>')}</div>
+    <div class="wr-h1" style="font-size:4rem;color:var(--acc);margin-top:4px">${kr}×</div>
+    <div style="font-size:0.78rem;color:var(--wr-mute2)">${krTxt} jako hráčka zápasu</div>
   </div>`;
 }
 function wcMatches(w){
@@ -6432,7 +6469,8 @@ const WRAPPED_CARDS=[wcIntro,wcTeamGrowth,wcMostImproved,wcMatches,wcRecordsPhys
 const WRAPPED_MA_DATA={wcTeamGrowth:w=>w.team.startScore!=null&&w.team.endScore!=null,wcMostImproved:w=>!!w.mostImproved,wcMatches:w=>!!w.matches.count,
   wcRecordsPhysical:w=>w.records.physical.length>0,wcRecordsGame:w=>w.records.game.length>0,wcRecordsMatches:w=>w.records.matches.length>0,wcPlayerGrowth:w=>w.playerGrowth.length>0,
   wcBadges:w=>w.badges.some(b=>b.badgeIds.length),wcMilestones:w=>w.milestones.some(m=>m.people.length||wrMilStupne(m,w.rosterSize).some(x=>x>0)),wcPoints:w=>w.points.length>0,wcBestMoment:w=>!!w.bestMoment};
-const WRAPPED_CARDS_TRENER=[...WRAPPED_CARDS.filter(f=>f!==wcBestMoment),wcBestTest,wcBestMatch];
+const WRAPPED_CARDS_TRENER=[...WRAPPED_CARDS.filter(f=>f!==wcBestMoment).flatMap(f=>f===wcMatches?[f,wcMvp]:[f]),wcBestTest,wcBestMatch]; // Kolo 126: + wcMvp
+WRAPPED_MA_DATA.wcMvp=w=>!!(w.mvp&&w.mvp.length);
 WRAPPED_MA_DATA.wcBestTest=w=>!!w.bestTest;WRAPPED_MA_DATA.wcBestMatch=w=>!!w.bestMatch;
 let WRAPPED_AKT=WRAPPED_CARDS;
 function showSeasonWrapped(si){
@@ -6446,6 +6484,8 @@ function showSeasonWrapped(si){
     const{start,end}=seasonRange(si),roster=S.players.filter(p=>season.playerIds.includes(p.id)),norms=activeNorms('all');
     season.wrapped.bestTest=seasonBestMoment(roster,norms,start,end,'testy');season.wrapped.bestMatch=seasonBestMoment(roster,norms,start,end,'zapasy');
   }
+  // Kolo 126: sezóny uzavřené dřív nemají Hráčku zápasu – dopočítá se (jen v paměti).
+  if(isTrener()&&season.wrapped&&!('mvp' in season.wrapped)){const{start,end}=seasonRange(si);season.wrapped.mvp=wrMvp(S.players.filter(p=>season.playerIds.includes(p.id)),realMatches().filter(m=>m.date>=start&&m.date<=end));}
   WRAPPED_AKT=isTrener()?WRAPPED_CARDS_TRENER.filter(f=>{try{return!WRAPPED_MA_DATA[f.name]||WRAPPED_MA_DATA[f.name](season.wrapped);}catch(e){return true;}}):WRAPPED_CARDS;
   document.getElementById('wrappedView').style.display='flex';
   renderWrappedCard();
@@ -7045,23 +7085,24 @@ function renderZapasyObsah(el){
   const posledniT=tids[0]||null;
   const pozOn=isTrener()&&getActiveP().some(p=>pozHracky(p).length);
   if(!pozOn)ovPoz=null;
+  const mvpMs=ms.map(m=>mvpZapasu(m)); // Kolo 126
   const hrac=getActiveP().filter(p=>!ovPoz||pozHracky(p).includes(ovPoz)).map(p=>{
     const pm=ms.filter(m=>m.sets.some(st=>st.actions.some(a=>a.pid===p.id)));
     const bv=pm.map(m=>playerMatchMetric(p,m,'body')).filter(v=>v!=null);
     const pool=playerReceptionPool(p,ms);
     const fo=posledniT?computePlayerForma(p,posledniT):null;
-    return{p,z:pm.length,body:bv.length?bv.reduce((x,v)=>x+v,0):null,prum:bv.length?Math.round(mean(bv)*10)/10:null,recv:pool?pool.avg:null,n:pool?pool.n:0,
+    return{p,mvp:mvpMs.filter(v=>v.includes(p.id)).length,z:pm.length,body:bv.length?bv.reduce((x,v)=>x+v,0):null,prum:bv.length?Math.round(mean(bv)*10)/10:null,recv:pool?pool.avg:null,n:pool?pool.n:0,
       forma:fo?[fo.body?.badge,fo.recv?.badge,[fo.body,fo.recv].some(x=>x&&x.swing!=null)]:null};
   });
-  const val={name:h=>h.p.name,z:h=>h.z,body:h=>h.body,prum:h=>h.prum,recv:h=>h.recv,n:h=>h.n};
+  const val={name:h=>h.p.name,mvp:h=>h.mvp,z:h=>h.z,body:h=>h.body,prum:h=>h.prum,recv:h=>h.recv,n:h=>h.n};
   const get=val[zapSort.col]||val.body;
   hrac.sort((a,b)=>{const x=get(a),y=get(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;const r=typeof x==='string'?x.localeCompare(y,'cs'):x-y;return zapSort.asc?r:-r;});
   const th=(c,t,ico)=>`<th class="${zapSort.col===c?(zapSort.asc?'sort-asc':'sort-desc'):''} c-${c}" onclick="zapSortBy('${c}')">${ico?metricHeadIco(ico,'m-hi'):''}${t}</th>`;
   const pom='<span style="color:var(--gm)">–</span>';
   // Kolo 86 (Mek): ve vzhledu Trenéra slovy – nehrála (v posledním turnaji), málo dat (málo zápasů mimo turnaj na posouzení), běžná.
   const formaHtml=f=>{if(!f)return isTrener()?'<span style="color:var(--gm)">nehrála</span>':pom;const t=[f[0]==='up'?'🔥 body':f[0]==='down'?'❄️ body':'',f[1]==='up'?'🔥 příjem':f[1]==='down'?'❄️ příjem':''].filter(Boolean);return t.length?t.join('<br>'):isTrener()?`<span style="color:var(--gm)">${f[2]?'běžná':'málo dat'}</span>`:'➖';};
-  const rows=hrac.map(h=>`<tr><td onclick="selectPlayer('${h.p.id}')" style="cursor:pointer;color:var(--gl)">${h.p.name}</td><td class="c-z">${h.z||pom}</td><td class="c-body">${h.body==null?pom:`<b style="color:${h.body>0?'var(--gl)':h.body<0?'var(--red)':'var(--gm)'}">${h.body>0?'+':''}${h.body}</b>`}</td><td class="c-prum">${h.prum==null?pom:czc((h.prum>0?'+':'')+h.prum)}</td><td class="c-recv">${h.recv==null?pom:`<b style="color:${zapRecvBarva(h.recv)}">${h.recv} %</b>`}</td><td class="c-n">${h.n||pom}</td>${posledniT?`<td class="c-forma">${formaHtml(h.forma)}</td>`:''}</tr>`).join('');
-  const zapSl=[['z','Zápasy'],['body','Body'],['prum','Body/zápas'],['recv','Příjem'],['n','Příjmů'],...(posledniT?[['forma','Forma']]:[])];
+  const rows=hrac.map(h=>`<tr><td onclick="selectPlayer('${h.p.id}')" style="cursor:pointer;color:var(--gl)">${h.p.name}</td><td class="c-z">${h.z||pom}</td><td class="c-body">${h.body==null?pom:`<b style="color:${h.body>0?'var(--gl)':h.body<0?'var(--red)':'var(--gm)'}">${h.body>0?'+':''}${h.body}</b>`}</td><td class="c-prum">${h.prum==null?pom:czc((h.prum>0?'+':'')+h.prum)}</td><td class="c-recv">${h.recv==null?pom:`<b style="color:${zapRecvBarva(h.recv)}">${h.recv} %</b>`}</td><td class="c-n">${h.n||pom}</td><td class="c-mvp">${h.mvp||pom}</td>${posledniT?`<td class="c-forma">${formaHtml(h.forma)}</td>`:''}</tr>`).join('');
+  const zapSl=[['z','Zápasy'],['body','Body'],['prum','Body/zápas'],['recv','Příjem'],['n','Příjmů'],['mvp','Hráčka zápasu'],...(posledniT?[['forma','Forma']]:[])];
   const dlazdice=(v,l,c)=>`<div class="zap-tile"><div class="mv" style="color:${c||'var(--w)'}">${v}</div><div class="zap-tile-l">${l}</div></div>`;
   const zapKarta=m=>{
     const a=m.sets.flatMap(st=>st.actions),b=a.filter(x=>x.type==='body').reduce((x,y)=>x+y.value,0),r=a.filter(x=>x.type==='prijem');
@@ -7076,7 +7117,7 @@ function renderZapasyObsah(el){
     ${lmKartaHtml(false)}
     ${ms.length?`<div class="zap-sum">${dlazdice(ms.length,ms.length===1?'zápas v sezóně':ms.length<5?'zápasy v sezóně':'zápasů v sezóně')}${dlazdice((body>0?'+':'')+body,'body týmu',body>0?'var(--gl)':body<0?'var(--red)':null)}${dlazdice(recv==null?'–':recv+' %','kvalita příjmu',zapRecvBarva(recv))}${dlazdice(tids.length,tids.length===1?'turnaj':tids.length>1&&tids.length<5?'turnaje':'turnajů')}</div>
     ${isTrener()?`<div class="tab-zobr-row">${pozOn?tabPozHtml('zapasy'):''}${tabZobrHtml('zapasy',zapSl,false)}</div>${tabZobrStyl('zapasy','#zapView')}`:pozOn?pozFiltrHtml(ovPoz,'ovPozNastav',true):''}
-    <div class="ov-wrap"><table class="ov-tbl"><thead><tr>${th('name','Hráčka')}${th('z','Zápasy')}${th('body','Body','body_zapas')}${th('prum','Body/zápas','body_zapas')}${th('recv','Příjem','prijem_zapas')}${th('n','Příjmů','prijem_zapas')}${posledniT?`<th style="cursor:default" class="c-forma">Forma${isTrener()?'<button type="button" class="th-info" onclick="event.stopPropagation();openHelp(\'forma\')" aria-label="Co znamená Forma" title="Co znamená Forma"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>':''}</th>`:''}</tr></thead><tbody>${rows||'<tr><td colspan="9" style="color:var(--gm)">Žádná hráčka s touhle pozicí</td></tr>'}</tbody></table></div>
+    <div class="ov-wrap"><table class="ov-tbl"><thead><tr>${th('name','Hráčka')}${th('z','Zápasy')}${th('body','Body','body_zapas')}${th('prum','Body/zápas','body_zapas')}${th('recv','Příjem','prijem_zapas')}${th('n','Příjmů','prijem_zapas')}<th class="${zapSort.col==='mvp'?(zapSort.asc?'sort-asc':'sort-desc'):''} c-mvp" onclick="zapSortBy('mvp')" title="Kolikrát byla hráčkou zápasu"><i class="fa-solid fa-star" aria-hidden="true"></i><span class="sr-only">Hráčka zápasu</span></th>${posledniT?`<th style="cursor:default" class="c-forma">Forma${isTrener()?'<button type="button" class="th-info" onclick="event.stopPropagation();openHelp(\'forma\')" aria-label="Co znamená Forma" title="Co znamená Forma"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>':''}</th>`:''}</tr></thead><tbody>${rows||'<tr><td colspan="9" style="color:var(--gm)">Žádná hráčka s touhle pozicí</td></tr>'}</tbody></table></div>
     <div class="g2" style="margin-top:14px"><div><div class="sk-grp">Poslední zápasy</div>${ms.slice(0,5).map(zapKarta).join('')}<button class="btn btn-o sm zap-vse" onclick="openAllMatchesLibrary()"><i class="fa-solid fa-list" aria-hidden="true"></i> Všechny zápasy</button></div>${tids.length?`<div><div class="sk-grp">Turnaje</div>${tids.slice(0,3).map(turKarta).join('')}<button class="btn btn-o sm zap-vse" onclick="openTournaments()"><i class="fa-solid fa-trophy" aria-hidden="true"></i> Všechny turnaje</button></div>`:''}</div>`
     :'<div class="empty" style="height:30vh"><div class="ei"><i class="fa-solid fa-trophy" aria-hidden="true"></i></div><div>V této sezóně zatím žádný zápas</div></div>'}
 `;
@@ -7670,36 +7711,45 @@ function upsertMatch(match){
   else S.matches.push(clean);
 }
 
+// Kolo 126 (Mek 29. 11.): Hráčka zápasu = nejvyšší index. Index = body (+1/−1) + příjem: 1 = +0,5, 3 = 0, 5 = −0,5
+// (eso se zapisuje jako 5 a −1 bod, tedy −1,5). Stejně ve všech režimech i v tréninku. Remíza = víc hráček
+// (cílem je ukázat trenérovi i „neviditelnou“ práci v příjmu). Nic se neukládá, vždy se dopočítá ze zápisu.
+const MVP_PRIJEM={1:0.5,3:0,5:-0.5};
+function mvpIndex(actions,pid){let v=0;actions.forEach(a=>{if(a.pid!==pid)return;if(a.type==='body')v+=a.value;else if(a.type==='prijem')v+=MVP_PRIJEM[a.value]||0;});return v;}
+function mvpVitezky(actions,znam){
+  const ix=[...new Set(actions.map(a=>a.pid))].filter(pid=>!znam||znam.has(pid)).map(pid=>({pid,v:mvpIndex(actions,pid)}));
+  if(!ix.length)return[];
+  const max=Math.max(...ix.map(x=>x.v));return ix.filter(x=>x.v===max).map(x=>x.pid);
+}
+function mvpZapasu(m,znam){return mvpVitezky((m.sets||[]).flatMap(st=>st.actions||[]),znam);}
+function mvpTxt(v){return v>0?'+'+czc(v):v<0?'−'+czc(-v):'0';}
+function mvpBarva(v){return v>0?'var(--gl)':v<0?'var(--red)':'var(--gm)';}
+function mvpKartaHtml(m,hracky){
+  const ps=mvpZapasu(m,new Set(hracky.map(p=>p.id))).map(id=>hracky.find(p=>p.id===id)).filter(Boolean);
+  if(!ps.length)return'';
+  const v=mvpIndex(m.sets.flatMap(st=>st.actions),ps[0].id),vic=ps.length>1;
+  const t=m.trenink?(vic?'Hráčky tréninku':'Hráčka tréninku'):(vic?'Hráčky zápasu':'Hráčka zápasu');
+  return`<div class="potm"><div class="potm-title">⭐ ${t}</div><div class="potm-name">${ps.map(p=>p.name).join('<br>')}</div><div class="potm-stats">Index ${mvpTxt(v)}</div></div>`;
+}
+// Řádky hráček seřazené podle indexu (souhrn po zápase, sety, statistiky starého zápasu).
+function mvpRadkyHtml(actions,players,mode){
+  const showBody=mode!=='prijem',showRecv=mode!=='body';
+  const r=players.filter(p=>actions.some(a=>a.pid===p.id)).map(p=>{
+    const body=actions.filter(a=>a.pid===p.id&&a.type==='body').reduce((x,a)=>x+a.value,0);
+    const rv=actions.filter(a=>a.pid===p.id&&a.type==='prijem').map(a=>a.value);
+    return{p,body,n:rv.length,pct:recvPct(rv.length?rv.reduce((x,v)=>x+v,0)/rv.length:null),ix:mvpIndex(actions,p.id)};
+  }).sort((a,b)=>b.ix-a.ix||playerLabel(a.p).localeCompare(playerLabel(b.p),'cs'));
+  if(!r.length)return'';
+  const max=r[0].ix;
+  const hl=`<div class="me md-hl"><div class="ml"></div>${showBody?'<span class="md-c">Body</span>':''}${showRecv?'<span class="md-c md-w">Příjem</span>':''}<span class="md-c md-ix">Index${infoIkonaHtml('Index = body + příjem (1 = +0,5, 3 = 0, 5 = −0,5)','Jak se počítá Hráčka zápasu')}</span></div>`;
+  return hl+r.map(x=>`<div class="me md-r${x.ix===max?' mvp':''}"><div class="ml">${x.ix===max?'<i class="fa-solid fa-star mvp-i" aria-hidden="true"></i>':''}${playerLabel(x.p)}</div>${showBody?`<span class="md-c" style="color:${mvpBarva(x.body)}">${x.body>0?'+':''}${x.body}</span>`:''}${showRecv?`<span class="md-c md-w">${x.pct!=null?`${x.pct} % <small>/${x.n}</small>`:'–'}</span>`:''}<span class="md-c md-ix" style="color:${mvpBarva(x.ix)}">${mvpTxt(x.ix)}</span></div>`).join('');
+}
 function showMatchSummary(match){
   const m=match||LM;
   if(!m)return;
   const active=getActiveP();
   const allActions=m.sets.flatMap(s=>s.actions);
-  let potm=null; let potmScore=-Infinity;
-  active.forEach(p=>{
-    const hasData=allActions.some(a=>a.pid===p.id);
-    if(!hasData)return;
-    let score;
-    if(m.mode==='body'){
-      score=allActions.filter(a=>a.pid===p.id&&a.type==='body').reduce((s,a)=>s+a.value,0);
-    } else if(m.mode==='prijem'){
-      const rv=allActions.filter(a=>a.pid===p.id&&a.type==='prijem').map(a=>a.value);
-      score=rv.length?recvPct(rv.reduce((s,v)=>s+v,0)/rv.length):-Infinity;
-    } else {
-      const body=allActions.filter(a=>a.pid===p.id&&a.type==='body').reduce((s,a)=>s+a.value,0);
-      const rv=allActions.filter(a=>a.pid===p.id&&a.type==='prijem').map(a=>a.value);
-      const recvAvgPct=rv.length?recvPct(rv.reduce((s,v)=>s+v,0)/rv.length):0;
-      // Max recv count across all players for normalization
-      const maxRecv=Math.max(1,...active.map(pp=>allActions.filter(a=>a.pid===pp.id&&a.type==='prijem').length));
-      const recvIndex=recvAvgPct*(rv.length/maxRecv);
-      score=body*2+recvIndex/2;
-    }
-    if(score>potmScore){potmScore=score;potm=p;}
-  });
-  const potmStatStr=m.mode==='body'?`Body: ${potmScore>0?'+':''}${Math.round(potmScore)}`
-    :m.mode==='prijem'?`Příjem: ${Math.round(potmScore)}%`
-    :`Kombinovaný index: ${Math.round(potmScore)}`;
-  const potmHtml=potm?`<div class="potm"><div class="potm-title">⭐ ${m.trenink?'Hráčka tréninku':'Hráčka zápasu'}</div><div class="potm-name">${potm.name}</div><div class="potm-stats">${potmStatStr}</div></div>`:'';
+  const potmHtml=mvpKartaHtml(m,active);
   const tourHtml=m.tournamentId?`<div style="text-align:center;margin-bottom:10px"><button class="btn btn-o sm" onclick="closeModal();openTournamentDetail('${m.tournamentId}','${m.id}')">🏟 Zobrazit turnaj a formu hráček</button></div>`:'';
   const allPlayers=active.filter(p=>allActions.some(a=>a.pid===p.id));
   openMatchStatsModal(m.trenink?"🏁 Trénink ukončen":"🏁 Zápas ukončen — vs "+m.opponent,m.sets,allPlayers,false,potmHtml+tourHtml,true,m.mode);
@@ -8073,7 +8123,7 @@ function openMatchStatsModal(title, sets, players, isSet, extraHtml, closeScreen
   openModal(`<h2>${title}</h2>
     ${extraHtml||''}
     ${setTabsHtml}
-    <div class="card" style="margin-bottom:10px"><h3>Hráčky</h3>${playerRows||'<div class="no-data">Žádná data</div>'}</div>
+    <div class="card" style="margin-bottom:10px"><h3>Hráčky</h3>${(isTrener()?mvpRadkyHtml(allActions,players,mode):playerRows)||'<div class="no-data">Žádná data</div>'}</div>
     ${showBody?`<div class="card" style="margin-bottom:10px"><h3>📈 +/− v čase</h3><div class="cw"><canvas id="statsLineC"></canvas></div></div>`:''}
     ${showRecv&&players.some(p=>allActions.some(a=>a.pid===p.id&&a.type==='prijem'))?`<div class="card" style="margin-bottom:10px"><h3>📥 Příjem</h3><div class="cw"><canvas id="statsRecvC"></canvas></div></div>`:''}
     <div class="ma">${maHtml||nextBtn+closeBtn}</div>`);
@@ -8155,6 +8205,7 @@ function openMatchStats(mid){
   const tur=isTrener()&&m.tournamentId&&(S.tournaments||[]).find(x=>x.id===m.tournamentId);
   openModal(`<h2>${m.trenink?'📊 Tréninková statistika':'📊 vs '+m.opponent}</h2>
     <div style="font-size:0.78rem;color:var(--gm);margin-bottom:12px">${fmtDate(m.date)} · ${setyTxt(m.sets.length,'setů')} · ${{body:'⚡ Body',prijem:'📥 Příjem',oboji:'📊 Obojí'}[m.mode]}${tur?` · <button type="button" class="zs-tur" onclick="closeModal();openTournamentDetail('${tur.id}')"><i class="fa-solid fa-trophy" aria-hidden="true"></i>${tur.name}</button>`:''}</div>
+    ${isTrener()?mvpKartaHtml(m,allPlayers):''}
     <div class="set-tabs" style="margin-bottom:12px" id="statsSetTabs">
       ${m.sets.map((s,i)=>`<div class="set-tab" onclick="showMatchSetStats('${mid}',${i})">${s.closed?'✓ ':''}Set ${s.num}</div>`).join('')}
       <div class="set-tab active" onclick="showMatchTotal('${mid}')">Celkem</div>
@@ -8188,7 +8239,7 @@ function renderMatchStats(m, actions, players, mode){
     </div>`;
   }).join('');
   el.innerHTML=`
-    <div class="card" style="margin-bottom:10px"><h3>Hráčky</h3>${isTrener()&&playerRows?`<div class="me md-hl"><div class="ml"></div>${showBody?'<span class="md-c">Body</span>':''}${showRecv?'<span class="md-c md-w">Příjem</span>':''}</div>`:''}${playerRows||'<div class="no-data">Žádná data</div>'}</div>
+    <div class="card" style="margin-bottom:10px"><h3>Hráčky</h3>${(isTrener()?mvpRadkyHtml(actions,players,mode):playerRows)||'<div class="no-data">Žádná data</div>'}</div>
     ${showBody?`<div class="card" style="margin-bottom:10px"><h3>📈 +/− v čase</h3><div class="cw"><canvas id="msLine"></canvas></div></div>`:''}
     ${showRecv?`<div class="card"><h3>📥 Příjem</h3><div class="cw"><canvas id="msRecv"></canvas></div></div>`:''}`;
   // Draw charts
@@ -9698,11 +9749,15 @@ const HELP_DATA=[
 {q:`V jakém pořadí jsou hráčky při zapisování zápasu?`,
  a:`Pořadí vybereš tlačítkem vpravo v nadpisu <b>Zadávání</b>. Volba platí i pro další zápasy, dokud ji nezměníš.<br>• <b>Zapsané nahoru, pak podle dresu</b> (výchozí): hráčka s prvním zápisem v setu se posune nahoru mezi zapsané. Ty jsou seřazené podle čísla dresu a dál se nehýbou. Ostatní jsou pod nimi v části Bez záznamu, také podle dresu.<br>• <b>Podle čísla dresu</b> a <b>Abecedně</b>: pevné pořadí, řádky se během setu nepřesouvají a hráčky bez zápisu jsou jen ztlumené.<br>• <b>Podle počtu zápisů</b>: nahoře je hráčka s nejvíc zápisy v setu, řádky se po zápisech přeskupují.<br>Hráčky bez čísla dresu jsou při řazení podle dresu na konci, abecedně.`,
  kw:"pořadí řazení dres zápas zapisování přeskakování"},
-{q:`Jak zapisuju příjem v průběhu zápasu?`,
- a:`Podobně jako u bodů aplikace u zapnutého sledování příjmu ukazuje u hráček tlačítka na zápis kvality přijatého míče — aplikace si to průběžně ukládá do stejného zápasového záznamu jako body.`},
+{q:`Jak zapisuju příjem v průběhu zápasu (1, 3, 5, eso)?`,
+ a:`U zapnutého sledování příjmu má každá hráčka tlačítka 1, 3 a 5 pro kvalitu přijatého míče: <b>1</b> = výborný (chvalitebný), <b>3</b> = hratelný, <b>5</b> = přihrála, ale špatně. <b>Eso</b> (míč spadl, nebo šel od přihrávající hráčky rovnou nechytatelně) zapiš jako 5 a k tomu −1 bod. Zápis se ukládá do stejného záznamu jako body.<details class="vzorec"><summary>Vzorec</summary><div class="vz-telo"><div class="vz-f">Kvalita příjmu = (5 − průměrná známka) ÷ 4 × 100 %</div><div class="vz-k">známka 1 = 100 % · známka 3 = 50 % · známka 5 = 0 %</div><div class="vz-p">Příklad: 10 příjmů 3× 1, 3× 3, 4× 5 → průměr 3,2 → (5 − 3,2) ÷ 4 × 100 = 45 %</div></div></details>`,
+ kw:"příjem známka 1 3 5 eso kvalita přihrávka"},
 {q:`Jde omylem zapsaný bod nebo příjem vzít zpátky?`,
  a:`Aplikace na to má dvě úrovně opravy. Rychlá: tlačítko „Zpět" na živé obrazovce vrátí jen ÚPLNĚ POSLEDNÍ zapsanou akci. Důkladná: aplikace má i „📋 Zápisy" — kompletní seznam všech akcí v aktuálním setu s časem u každé — tam aplikace u KAŽDÉHO jednotlivého zápisu (ne jen posledního) nabízí tlačítko „✕" na jeho smazání, takže jde opravit i starší chybu, ne jen tu poslední.`,
  kw:"undo vrátit zpět oprava chyby"},
+{q:`Jak se počítá Hráčka zápasu (index)?`,
+ a:`Po ukončení zápasu (i tréninku) a ve statistikách každého zápasu je nahoře hvězda s <b>Hráčkou zápasu</b> a hráčky jsou seřazené podle <b>indexu</b>. Smysl je ukázat i práci, která v bodech vidět není, hlavně příjem.<details class="vzorec"><summary>Vzorec</summary><div class="vz-telo"><div class="vz-f">Index = body + příjem</div><div class="vz-k">body: bod +1, chyba −1<br>příjem: známka 1 = +0,5 · známka 3 = 0 · známka 5 = −0,5</div><div class="vz-p">Příklad: −4 body a příjem 3× 1, 3× 3, 4× 5 → −4 + 1,5 + 0 − 2 = −4,5</div></div></details>• Eso (míč spadl, nebo šel od přihrávající hráčky nechytatelně) se zapisuje jako příjem 5 a −1 bod, v indexu tedy −1,5.<br>• Hráčkou zápasu je ta s nejvyšším indexem. Když jich má víc stejný index, jsou hráčkami zápasu všechny.<br>• Na záložkách setů je pořadí podle indexu v daném setu, hvězda platí pro celý zápas.<br>• Na záložce Zápasy ukazuje sloupec ⭐, kolikrát byla hráčka v sezóně hráčkou zápasu. Sezónní shrnutí má kartu „Nejčastěji hráčka zápasu“.<br>• V tréninku se stejně počítá „Hráčka tréninku“, do sezónního počtu se ale nepočítá.<br>Index se nikam neukládá, vždy se dopočítá ze zápisu, takže platí i pro starší zápasy.`,
+ kw:"hráčka zápasu mvp index nejlepší hvězda pořadí kombinovaný index eso příjem 1 3 5 neviditelná práce"},
 {q:`Co se stane, když zápas dohraju (Dokončit zápas)?`,
  a:`Aplikace se zeptá na potvrzení („Tuto akci nelze vrátit"), pak zápas označí jako dokončený, automaticky ho zařadí do turnaje podle data (pokud aplikace pozná, že tam patří — viz blok „Turnaje"), uloží ho natrvalo do zápasové historie, připraví k němu zápasovou Minihru a nakonec ukáže krátké shrnutí zápasu. Aplikace pak i vyresetuje živou obrazovku, ať můžeš rovnou začít zapisovat další zápas.`},
 {q:`Jde zápas smazat nebo upravit i zpětně?`,
