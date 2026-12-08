@@ -1,4 +1,4 @@
-const CACHE = 'bombito-v133'; // Kolo 128
+const CACHE = 'bombito-v134'; // Kolo 129
 const ASSETS = ['./', './index.html', './manifest.json', './chart.umd.min.js',
   './icons/bombito-192.png', './icons/bombito-512.png',
   // Kolo 51: Font Awesome pro vzhled Trenéra — uložený v repu, ať ikony fungují i offline.
